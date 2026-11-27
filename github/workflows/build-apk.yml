@@ -1,0 +1,52 @@
+
+name: Build ZEROPiNG APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Extract source
+        run: |
+          mkdir -p /tmp/zeroping-source
+          unzip -q ZEROPiNG-source-v1.0.0.zip -d /tmp/zeroping-source
+          rsync -a --exclude='.github/' /tmp/zeroping-source/ "$GITHUB_WORKSPACE/"
+          test -f settings.gradle.kts
+          test -f app/build.gradle.kts
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Download libbox
+        run: |
+          mkdir -p app/libs
+          curl -fL --retry 3 -o app/libs/libbox.aar \
+            https://github.com/singbox-android/libbox/releases/download/1.14.4/libbox.aar
+          test -s app/libs/libbox.aar
+
+      - name: Build APK
+        run: gradle assembleDebug --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ZEROPiNG-v1.0.0-debug
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
