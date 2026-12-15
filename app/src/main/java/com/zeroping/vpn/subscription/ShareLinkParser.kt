@@ -166,12 +166,16 @@ object ShareLinkParser {
     private fun parseSs(link: String): Node? {
         return try {
             val rest = link.removePrefix("ss://")
-            val (main, namePart) = if ("#" in rest) rest.split("#", limit = 2) else rest to null
+            val ssParts = if ("#" in rest) rest.split("#", limit = 2) else listOf(rest)
+            val main = ssParts[0]
+            val namePart = ssParts.getOrNull(1)
             val name = namePart?.let { URLDecoder.decode(it, "UTF-8") }
             val decoded = tryDecodeBase64(main) ?: main
             val uri = if (decoded.startsWith("ss://")) URI(decoded) else URI("ss://$decoded")
             val user = uri.userInfo ?: return null
-            val (method, password) = user.split(":", limit = 2).let { it[0] to it.getOrElse(1) { "" } }
+            val methodPass = user.split(":", limit = 2)
+            val method = methodPass[0]
+            val password = methodPass.getOrElse(1) { "" }
             val host = uri.host ?: return null
             val port = if (uri.port > 0) uri.port else 8388
             val outbound = JSONObject().apply {
