@@ -8,28 +8,30 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
       - name: Unpack embedded source
         run: |
-          if ls source.zip.b64.part* 1>/dev/null 2>&1; then
+          set -e
+          if [ -f source.tgz.b64 ]; then
+            base64 -d source.tgz.b64 > /tmp/src.tgz
+            tar xzf /tmp/src.tgz -C "$GITHUB_WORKSPACE"
+            echo "Unpacked source.tgz.b64"
+          elif ls source.zip.b64.part* 1>/dev/null 2>&1; then
             cat source.zip.b64.part* | tr -d '\n' | base64 -d > /tmp/src.zip
             unzip -o /tmp/src.zip -d "$GITHUB_WORKSPACE"
-            echo "Unpacked source from b64 parts"
           elif [ -f source.zip.b64 ]; then
             base64 -d source.zip.b64 > /tmp/src.zip
             unzip -o /tmp/src.zip -d "$GITHUB_WORKSPACE"
-            echo "Unpacked source.zip.b64"
-          elif [ -f ZEROPiNG-source-v1.0.0.zip ]; then
-            unzip -o ZEROPiNG-source-v1.0.0.zip -d "$GITHUB_WORKSPACE"
-            echo "Unpacked ZEROPiNG-source-v1.0.0.zip"
           else
-            echo "No embedded source archive; using tree as-is"
+            echo "Using tree as-is"
           fi
           ls -la
-          ls -la app 2>/dev/null || true
-          find app -name "*.kt" | head -20 || true
+          test -f app/build.gradle.kts
+          test -f app/src/main/java/com/zeroping/app/MainActivity.kt
+          test -f app/src/main/java/com/zeroping/app/core/engine/LibboxRuntime.kt
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -39,13 +41,10 @@ jobs:
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "8.9"
+          packages: "platform-tools platforms;android-35 build-tools;35.0.0"
 
-      - name: Fetch libbox.aar (VPN core)
+      - name: Fetch libbox.aar
         run: |
           mkdir -p app/libs
           for ver in 1.14.9 1.14.7 1.14.4; do
@@ -53,24 +52,31 @@ jobs:
             echo "Trying $url"
             if curl -fsSL -o app/libs/libbox.aar "$url"; then
               ls -lh app/libs/libbox.aar
+              test $(stat -c%s app/libs/libbox.aar) -gt 1000000
               exit 0
             fi
           done
-          echo "Failed to download libbox.aar"
+          echo "libbox download failed"
           exit 1
 
       - name: Assemble debug APK
         run: |
-          if [ -f gradlew ]; then chmod +x gradlew && ./gradlew assembleDebug --stacktrace
-          else gradle assembleDebug --stacktrace
+          chmod +x gradlew 2>/dev/null || true
+          if [ -x ./gradlew ]; then
+            ./gradlew assembleDebug --stacktrace --no-daemon
+          else
+            gradle assembleDebug --stacktrace --no-daemon
           fi
 
-      - name: Rename APK
+      - name: Package APK
         run: |
           mkdir -p dist
           src=$(find app/build/outputs/apk -name "*.apk" | head -1)
+          echo "APK=$src"
           cp "$src" dist/ZEROPiNG-v1.2.7-debug.apk
           ls -lh dist/
+          unzip -l dist/ZEROPiNG-v1.2.7-debug.apk | head -25
+          unzip -l dist/ZEROPiNG-v1.2.7-debug.apk | grep -E "classes.dex|lib/|libbox" | head -20 || true
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
