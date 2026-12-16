@@ -15,16 +15,14 @@ jobs:
       - name: Unpack embedded source
         run: |
           set -e
-          if [ -f source.tgz.b64 ]; then
+          if ls source.tgz.b64.part* 1>/dev/null 2>&1; then
+            cat source.tgz.b64.part* | tr -d '\n' | base64 -d > /tmp/src.tgz
+            tar xzf /tmp/src.tgz -C "$GITHUB_WORKSPACE"
+            echo "Unpacked source.tgz.b64 parts"
+          elif [ -f source.tgz.b64 ]; then
             base64 -d source.tgz.b64 > /tmp/src.tgz
             tar xzf /tmp/src.tgz -C "$GITHUB_WORKSPACE"
             echo "Unpacked source.tgz.b64"
-          elif ls source.zip.b64.part* 1>/dev/null 2>&1; then
-            cat source.zip.b64.part* | tr -d '\n' | base64 -d > /tmp/src.zip
-            unzip -o /tmp/src.zip -d "$GITHUB_WORKSPACE"
-          elif [ -f source.zip.b64 ]; then
-            base64 -d source.zip.b64 > /tmp/src.zip
-            unzip -o /tmp/src.zip -d "$GITHUB_WORKSPACE"
           else
             echo "Using tree as-is"
           fi
