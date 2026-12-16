@@ -1,9 +1,20 @@
-# ZERO PiNG VPN
+# ZEROPiNG
 
-Android client for ZERO VPN (Telegram shop + mini-app).
+Android VPN client for ZERO VPN (bot + mini-app).
 
-- Version: 1.0.0
-- Core: sing-box (libbox)
-- UI: Compose Material3
+## Build (GitHub Actions)
 
-Build: GitHub Actions → artifact `ZEROPiNG-v1.0.0`
+`Actions` → **Build ZEROPiNG APK** → Run workflow.
+
+Artifact: `ZEROPiNG-v1.2.7-debug`
+
+libbox is downloaded in CI (not committed).
+
+## Local
+
+```bash
+./scripts/fetch-libbox.sh
+./gradlew assembleDebug
+```
+
+Package: `com.zeroping.app` · version `1.2.7`
