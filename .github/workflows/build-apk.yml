@@ -11,6 +11,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Unpack embedded source
+        run: |
+          if [ -d source_b64 ]; then
+            cat source_b64/part-*.b64 | tr -d '\n' | base64 -d > /tmp/src.zip
+            unzip -o /tmp/src.zip -d "$GITHUB_WORKSPACE"
+            echo "Unpacked embedded source"
+            find . -name '*.kt' | head
+          fi
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
