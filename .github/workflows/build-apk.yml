@@ -13,19 +13,23 @@ jobs:
 
       - name: Unpack embedded source
         run: |
-          if [ -f source.zip.b64.part0 ] && [ -f source.zip.b64.part1 ]; then
-            cat source.zip.b64.part0 source.zip.b64.part1 | tr -d '\n' | base64 -d > /tmp/src.zip
+          if ls source.zip.b64.part* 1>/dev/null 2>&1; then
+            cat source.zip.b64.part* | tr -d '\n' | base64 -d > /tmp/src.zip
             unzip -o /tmp/src.zip -d "$GITHUB_WORKSPACE"
             echo "Unpacked source from b64 parts"
           elif [ -f source.zip.b64 ]; then
             base64 -d source.zip.b64 > /tmp/src.zip
             unzip -o /tmp/src.zip -d "$GITHUB_WORKSPACE"
             echo "Unpacked source.zip.b64"
+          elif [ -f ZEROPiNG-source-v1.0.0.zip ]; then
+            unzip -o ZEROPiNG-source-v1.0.0.zip -d "$GITHUB_WORKSPACE"
+            echo "Unpacked ZEROPiNG-source-v1.0.0.zip"
           else
             echo "No embedded source archive; using tree as-is"
           fi
           ls -la
           ls -la app 2>/dev/null || true
+          find app -name "*.kt" | head -20 || true
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -56,12 +60,15 @@ jobs:
           exit 1
 
       - name: Assemble debug APK
-        run: gradle assembleDebug --stacktrace
+        run: |
+          if [ -f gradlew ]; then chmod +x gradlew && ./gradlew assembleDebug --stacktrace
+          else gradle assembleDebug --stacktrace
+          fi
 
       - name: Rename APK
         run: |
           mkdir -p dist
-          src=$(ls app/build/outputs/apk/debug/*.apk | head -1)
+          src=$(find app/build/outputs/apk -name "*.apk" | head -1)
           cp "$src" dist/ZEROPiNG-v1.2.7-debug.apk
           ls -lh dist/
 
